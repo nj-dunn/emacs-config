@@ -31,8 +31,22 @@
 (setq-default indent-tabs-mode t)
 
 (menu-bar-mode -1)
-(toggle-scroll-bar -1)
+;; Disable all scroll bars
+(scroll-bar-mode -1)
 (tool-bar-mode -1)
+
+
+;; Add 10 pixel separator between all buffers
+(setq window-divider-default-places t
+      window-divider-default-right-width 10
+      window-divider-default-bottom-width 10)
+(window-divider-mode 1)
+
+(dolist (face '(window-divider
+                window-divider-first-pixel
+                window-divider-last-pixel
+                vertical-border))
+  (set-face-attribute face nil :foreground "#191919"))
 
 ;; Allows Using S-Up, S-Down, S-Left, S-right to switch between active windows
 (windmove-default-keybindings)
@@ -179,6 +193,47 @@
    ((t (:inherit default :weight bold :box (:line-width 6 :color "#212121")))))
  '(tab-bar-tab-inactive
    ((t (:inherit mode-line-active :box (:line-width 6 :color "#191919"))))))
+
+
+(set-face-attribute 'default nil :height 120)
+
+
+;; Match the minibuffer and echo area to the active mode line.
+(defun my/minibuffer-background ()
+  (dolist (face '(default fringe))
+    (face-remap-set-base face '(:background "#191919") face))
+  ;; An empty idle minibuffer can show the frame background.
+  (when (and (eq (current-buffer) (get-buffer " *Minibuf-0*"))
+             (zerop (buffer-size)))
+    (let ((inhibit-read-only t))
+      (insert " ")
+      (set-buffer-modified-p nil))))
+
+(defun my/style-echo-buffers (_windows)
+  ;; Emacs displays messages (including ElDoc hints) in the minibuffer
+  ;; window using two separate echo-area buffers.  Face remapping is
+  ;; buffer-local, so styling the idle minibuffer alone leaves the row
+  ;; switching back to the default background when a message appears.
+  ;;
+  ;; In daemon mode, even `after-make-frame-functions' can run before
+  ;; Emacs creates these buffers.  That's why evaluating this code in a
+  ;; running session can work while a one-time check in init.el fails.
+  ;; Check before each redisplay until both buffers exist, then style
+  ;; them once and remove the hook.  This also covers standalone Emacs
+  ;; without relying on a startup delay.
+  (when (and (get-buffer " *Echo Area 0*") (get-buffer " *Echo Area 1*"))
+    (remove-hook 'pre-redisplay-functions #'my/style-echo-buffers)
+    (dolist (name '(" *Echo Area 0*" " *Echo Area 1*"))
+      (with-current-buffer name
+        (my/minibuffer-background)))))
+
+(add-hook 'minibuffer-setup-hook #'my/minibuffer-background 90)
+(add-hook 'minibuffer-inactive-mode-hook #'my/minibuffer-background 95)
+(add-hook 'pre-redisplay-functions #'my/style-echo-buffers)
+(when-let* ((idle (get-buffer " *Minibuf-0*")))
+  (with-current-buffer idle
+    (my/minibuffer-background)))
+(force-window-update t)
 
 ;; Use simple text buttons instead of Emacs's built-in tab-bar SVG icons.
 (with-eval-after-load 'tab-bar
@@ -335,28 +390,50 @@
    ("*.el" "tools/*.el" "mcp-wrapper.py" "mcp-wrapper.sh"))
   :config (add-hook 'emacs-startup-hook #'mcp-server-start-unix))
 
-(use-package
-  moody
-  :straight t
-  :config
-  (setq-default mode-line-format
-		'(""
-                  mode-line-front-space
-                  mode-line-client
-                  mode-line-frame-identification
-                  mode-line-buffer-identification
-                  " "
-                  mode-line-position
-                  (vc-mode vc-mode)
-                  (multiple-cursors-mode mc/mode-line)
-                  mode-line-modes
-                  mode-line-end-spaces))
-  (moody-replace-mode-line-buffer-identification)
-  (moody-replace-vc-mode))
+;; Minimalist mode line.
+(setq-default mode-line-format
+              '(""
+                mode-line-front-space
+                mode-line-client
+                mode-line-frame-identification
 
-(add-hook 'text-mode-hook 'turn-on-auto-fill)
-(add-hook 'markdown-mode-hook 'turn-on-auto-fill)
-(setq-default fill-column 80)
+                ;; Highlight the active buffer name.
+                (:eval
+                 (if (mode-line-window-selected-p)
+                     '(:propertize mode-line-buffer-identification
+                                   face (:foreground "#FFFFFF"
+						     :weight bold))
+                   mode-line-buffer-identification))
+
+                "   "
+                (vc-mode vc-mode)
+                "   "
+                mode-line-position
+
+                ;; Right-align major and minor modes.
+                mode-line-format-right-align
+                (multiple-cursors-mode mc/mode-line)
+                mode-line-modes
+                mode-line-end-spaces))
+
+;; Active mode line.
+(set-face-attribute 'mode-line-active nil
+                    :background "#191919"
+                    :foreground "#B0BEC5"
+                    :box nil)
+
+;; Inactive mode line.
+(set-face-attribute 'mode-line-inactive nil
+                    :background "#212121"
+                    :foreground "#5B6268"
+                    :box nil)
+
+;; Inherit foreground from the corresponding mode line.
+(set-face-attribute 'mode-line-buffer-id nil
+                    :weight 'bold
+                    :foreground 'unspecified)
+
+(force-mode-line-update t)
 
 
 ;; New frames will not have to load the configuration from scratch
