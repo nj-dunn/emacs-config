@@ -57,8 +57,9 @@
 
 (setq inhibit-startup-screen t)
 
-;; Backup files with ~ are annoying - let's put them in a temp directory
-(setq backup-directory-alist `((".*" . ,temporary-file-directory)))
+;; Copy backups to a temporary directory to keep the original path available.
+(setq backup-by-copying t
+      backup-directory-alist `((".*" . ,temporary-file-directory)))
 (setq auto-save-file-name-transforms `((".*" ,temporary-file-directory t)))
 
 ;; If file changes externally, automatically reload it
