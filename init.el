@@ -443,11 +443,6 @@
     (server-start))
 
 (use-package
-  sops
-  :straight t
-  :config (global-sops-mode 1))
-
-(use-package
   agent-shell
   :straight t
   :bind (("C-c a" . agent-shell-new-shell))
