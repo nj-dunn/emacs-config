@@ -331,6 +331,7 @@
   ;; `ansi-color-*' faces from which Ghostel's palette normally inherits.
   ;; Keep Ghostel's own (valid) 16 palette faces and redirect them instead.
   (require 'term)
+  (setopt ghostel-tramp-shell-integration t)
   (dolist (color '(black red green yellow blue magenta cyan white))
     (let ((term-face (intern (format "term-color-%s" color))))
       (set-face-attribute
