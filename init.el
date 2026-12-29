@@ -1,4 +1,5 @@
 ;;; init.el --- Personal configuration -*- lexical-binding: t; -*-
+;;; Commentary
 ;;; Init.el File for all environments
 (setq
  user-full-name "Nathan Dunn")
@@ -88,7 +89,7 @@
   :straight t
   :config
   (setq gptel-model 'gpt-5.6-sol
-        gptel-default-mode 'markdown-mode
+        gptel-default-mode 'text-mode
 	gptel-backend (gptel-make-openai-oauth "OpenAI-sub"))
   )
 
@@ -167,7 +168,6 @@
      "9013233028d9798f901e5e8efb31841c24c12444d3b6e92580080505d56fd392"
      "a9eeab09d61fef94084a95f82557e147d9630fbbb82a837f971f83e66e21e5ad"
      "88f7ee5594021c60a4a6a1c275614103de8c1435d6d08cc58882f920e0cec65e" default))
- '(markdown-command markdown-executable-path)
  '(package-selected-packages
    '(company doom-themes ef-themes eglot flycheck gnu-elpa-keyring-update helm
 	     magit smartparens treemacs use-package which-key yaml-mode)))
@@ -370,16 +370,37 @@
   ;; (easysession-setup)
   )
 
-(straight-use-package 'markdown-mode)
+(use-package mdview
+  :straight (mdview :type git :host github :repo "vzaliva/mdview"
+                    :files ("mdview*.el"))
+  :commands (mdview mdview-file mdview-toggle))
+
+(define-derived-mode nathan-markdown-text-mode text-mode "Markdown"
+  "Edit Markdown as plain text when Tree-sitter is unavailable.")
+
+(defun nathan-markdown-edit-mode ()
+  "Edit Markdown with Tree-sitter when its grammars are available."
+  (interactive)
+  (if (and (require 'markdown-ts-mode nil t)
+           (treesit-language-available-p 'markdown)
+           (treesit-language-available-p 'markdown-inline))
+      (markdown-ts-mode)
+    (nathan-markdown-text-mode)))
+
+(add-to-list 'auto-mode-alist
+             '("\\.\\(?:md\\|markdown\\|mkd\\|mdown\\|mkdn\\|mdwn\\|mdx\\)\\'"
+               . nathan-markdown-edit-mode))
+
+(keymap-set nathan-markdown-text-mode-map "C-c C-v" #'mdview-toggle)
+(with-eval-after-load 'markdown-ts-mode
+  (keymap-set markdown-ts-mode-map "C-c C-v" #'mdview-toggle))
+(with-eval-after-load 'mdview
+  (add-to-list 'mdview-markdown-modes 'nathan-markdown-text-mode))
+
 (use-package yaml-mode
   :straight t
   :mode ("\\.ya?ml\\'" . yaml-mode))
 (straight-use-package 'yaml-mode)
-
-
-(if (eq system-type 'darwin)
-    (setq markdown-executable-path "/opt/homebrew/bin/pandoc")
-  (setq markdown-executable-path "/usr/local/bin/pandoc"))
 
 (use-package
   mcp-server
